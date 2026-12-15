@@ -55,7 +55,7 @@ public class JwtService {
             .getPayload();
     }
 
-    public boolean isTOkenValid(String token) {
+    public boolean isTokenValid(String token) {
         try {
             Claims claims = parseClaims(token);
             return claims.getExpiration().after(new Date());
