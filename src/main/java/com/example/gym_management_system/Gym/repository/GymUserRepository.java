@@ -13,6 +13,8 @@ public interface GymUserRepository extends JpaRepository<GymUser, UUID> {
     boolean existsByGym_GymIdAndUser_UserId(UUID gymId, UUID userId);
 
     Optional<GymUser> findByGym_GymIdAndUser_UserId(UUID gymId, UUID userId);
-    
+
     List<GymUser> findByUser_UserIdAndStatus(UUID userId, String status);
+
+    Optional<GymUser> findByGym_GymIdAndUser_UserIdAndStatus(UUID gymId, UUID userId, String status);
 }
