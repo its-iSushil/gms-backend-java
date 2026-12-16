@@ -12,4 +12,7 @@ public interface BranchUserRepository extends JpaRepository<BranchUser, UUID> {
     
     Optional<BranchUser> findByBranch_BranchIdAndUser_UserIdAndRoleAndActiveTrue(
         UUID branchId, UUID userId, GymRoles role);
+
+    boolean existsByBranch_BranchIdAndUser_UserIdAndRoleAndActiveTrue(
+        UUID branchId, UUID userId, GymRoles role);
 }
