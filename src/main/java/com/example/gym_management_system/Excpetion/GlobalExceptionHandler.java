@@ -1,6 +1,5 @@
 package com.example.gym_management_system.Excpetion;
 
-import java.net.http.HttpHeaders;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -15,7 +14,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException ex) {
         return ResponseEntity
-                .status(HttpStatus.CONFLICT) // or BAD_REQUEST / UNAUTHORIZED as you prefer
+                .status(HttpStatus.CONFLICT)
                 .body(Map.of("message", ex.getMessage()));
     }
     
