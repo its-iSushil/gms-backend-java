@@ -11,11 +11,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.gym_management_system.Auth.dto.AcceptInviteRequest;
 import com.example.gym_management_system.Auth.dto.AuthResponse;
 import com.example.gym_management_system.Auth.dto.ChangePasswordRequest;
 import com.example.gym_management_system.Auth.dto.ForgotPasswordRequest;
 import com.example.gym_management_system.Auth.dto.LoginRequest;
 import com.example.gym_management_system.Auth.dto.LogoutRequest;
+import com.example.gym_management_system.Auth.dto.OnboardUserResponse;
 import com.example.gym_management_system.Auth.dto.RefreshTokenRequest;
 import com.example.gym_management_system.Auth.dto.RegisterRequest;
 import com.example.gym_management_system.Auth.dto.ResetPasswordRequest;
@@ -40,16 +42,24 @@ public class AuthController {
 
     @GetMapping("/me")
     public ResponseEntity<Map<String, Object>> me(@AuthenticationPrincipal User user) {
-        return ResponseEntity.ok(Map.of(
-                "userId", user.getUserId(),
-                "email", user.getEmail(),
-                "firstName", user.getFirstName(),
-                "lastName", user.getLastName()));
+        return ResponseEntity.ok(authService.me(user));
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    public ResponseEntity<OnboardUserResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(authService.register(request, currentUser));
+    }
+
+    @PostMapping("/accept-invite")
+    public ResponseEntity<AuthResponse> acceptInvite(
+            @Valid @RequestBody AcceptInviteRequest request) {
+        return ResponseEntity.ok(authService.acceptInvite(request));
     }
 
     @PostMapping("/login")

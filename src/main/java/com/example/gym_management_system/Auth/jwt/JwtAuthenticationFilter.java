@@ -10,6 +10,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.example.gym_management_system.Common.enums.UserStatus;
 import com.example.gym_management_system.User.Entity.User;
 import com.example.gym_management_system.User.Repository.UserRepository;
 
@@ -53,7 +54,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         UUID userId = jwtService.extractUserId(token);
         
         userRepository.findById(userId).ifPresent(user -> {
-            if(user.isActive() && SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (user.isActive()
+                    && user.getStatus() == UserStatus.ACTIVE
+                    && SecurityContextHolder.getContext().getAuthentication() == null) {
                 setAuthentication(user);
             }
         });

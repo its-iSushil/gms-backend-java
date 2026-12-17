@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,11 +15,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.example.gym_management_system.Auth.dto.AcceptInviteRequest;
 import com.example.gym_management_system.Auth.dto.AuthResponse;
 import com.example.gym_management_system.Auth.dto.ChangePasswordRequest;
 import com.example.gym_management_system.Auth.dto.ForgotPasswordRequest;
 import com.example.gym_management_system.Auth.dto.LoginRequest;
 import com.example.gym_management_system.Auth.dto.LogoutRequest;
+import com.example.gym_management_system.Auth.dto.OnboardUserResponse;
 import com.example.gym_management_system.Auth.dto.RefreshTokenRequest;
 import com.example.gym_management_system.Auth.dto.RegisterRequest;
 import com.example.gym_management_system.Auth.dto.ResetPasswordRequest;
@@ -31,8 +34,18 @@ import com.example.gym_management_system.Auth.entity.RefreshToken;
 import com.example.gym_management_system.Auth.jwt.JwtService;
 import com.example.gym_management_system.Auth.repository.PasswordResetTokenRepository;
 import com.example.gym_management_system.Auth.repository.RefreshTokenRepository;
+import com.example.gym_management_system.Common.enums.GymRoles;
+import com.example.gym_management_system.Common.enums.GymStatus;
+import com.example.gym_management_system.Common.enums.UserStatus;
+import com.example.gym_management_system.Common.service.AuthorizationService;
+import com.example.gym_management_system.Gym.entity.Gym;
+import com.example.gym_management_system.Gym.entity.GymUser;
+import com.example.gym_management_system.Gym.repository.GymRepository;
+import com.example.gym_management_system.Gym.repository.GymUserRepository;
 import com.example.gym_management_system.User.Entity.User;
 import com.example.gym_management_system.User.Repository.UserRepository;
+import com.example.gym_management_system.Vendor.entity.Invite;
+import com.example.gym_management_system.Vendor.service.InviteService;
 
 import jakarta.transaction.Transactional;
 
@@ -49,6 +62,10 @@ public class AuthService {
     private final long otpExpirationMinutes;
     private final long resetTokenExpirationMinutes;
     private final int maxAttempts;
+    private final AuthorizationService authorizationService;
+    private final GymUserRepository gymUserRepository;
+    private final GymRepository gymRepository;
+    private final InviteService inviteService;
 
     public AuthService(
             UserRepository userRepository,
@@ -60,7 +77,11 @@ public class AuthService {
             EmailService emailService,
             @Value("${app.password-reset.otp-expiration-minutes}") long otpExpirationMinutes,
             @Value("${app.password-reset.reset-token-expiration-minutes}") long resetTokenExpirationMinutes,
-            @Value("${app.password-reset.max-attempts}") int maxAttempts) {
+            @Value("${app.password-reset.max-attempts}") int maxAttempts,
+            AuthorizationService authorizationService,
+            GymUserRepository gymUserRepository,
+            GymRepository gymRepository,
+            InviteService inviteService) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -71,48 +92,180 @@ public class AuthService {
         this.otpExpirationMinutes = otpExpirationMinutes;
         this.resetTokenExpirationMinutes = resetTokenExpirationMinutes;
         this.maxAttempts = maxAttempts;
+        this.authorizationService = authorizationService;
+        this.gymUserRepository = gymUserRepository;
+        this.gymRepository = gymRepository;
+        this.inviteService = inviteService;
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail().toLowerCase())) {
+    public OnboardUserResponse register(RegisterRequest request, User currentUser) {
+        if (currentUser.isVendor()) {
+            throw new IllegalArgumentException(
+                    "Vendors cannot onboard gym users via register; use vendor APIs");
+        }
+
+        GymRoles callerRole = authorizationService.requireGymMembership(currentUser);
+        authorizationService.assertCanOnboard(callerRole, request.getRole());
+
+        UUID gymId = currentUser.getGymId();
+        if (gymId == null) {
+            throw new IllegalArgumentException("Current user is not assigned to a gym");
+        }
+
+        String email = request.getEmail().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
             throw new IllegalArgumentException("Email already registered");
         }
+
         User user = new User();
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
-        user.setEmail(request.getEmail().toLowerCase());
+        user.setEmail(email);
         user.setPhoneNumber(request.getPhoneNumber());
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setPasswordHash(null);
         user.setActive(true);
         user.setEmailVerified(false);
-        User saved = userRepository.save(user);
-        return buildAuthResponse(saved);
+        user.setPlatformRole(null);
+        user.setStatus(UserStatus.INVITED);
+        user.setGymId(gymId);
+        user = userRepository.save(user);
+
+        Gym gym = gymRepository.findById(gymId)
+                .orElseThrow(() -> new IllegalArgumentException("Gym not found"));
+
+        GymUser gymUser = new GymUser();
+        gymUser.setGym(gym);
+        gymUser.setUser(user);
+        gymUser.setRole(request.getRole());
+        gymUser.setStatus("ACTIVE");
+        gymUserRepository.save(gymUser);
+
+        String rawToken = inviteService.createInvite(user, currentUser);
+        boolean emailSent = true;
+        try {
+            emailService.sendUserInvite(
+                    user.getEmail(),
+                    user.getFirstName(),
+                    rawToken,
+                    inviteService.getInviteExpiryHours());
+        } catch (RuntimeException ex) {
+            emailSent = false;
+        }
+
+        OnboardUserResponse response = new OnboardUserResponse();
+        response.setUserId(user.getUserId());
+        response.setEmail(user.getEmail());
+        response.setFirstName(user.getFirstName());
+        response.setLastName(user.getLastName());
+        response.setRole(request.getRole().name());
+        response.setGymId(gymId);
+        response.setStatus(user.getStatus().name());
+        response.setInviteEmailSent(emailSent);
+        return response;
+    }
+
+    @Transactional
+    public AuthResponse acceptInvite(AcceptInviteRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new IllegalArgumentException("New password and confirm password do not match");
+        }
+
+        Invite invite = inviteService.consumeValidInvite(request.getToken());
+        User user = invite.getUser();
+
+        if (user.getStatus() != UserStatus.INVITED) {
+            throw new IllegalArgumentException("Invite is no longer valid for this user");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setStatus(UserStatus.ACTIVE);
+        user.setEmailVerified(true);
+        user.setActive(true);
+        userRepository.save(user);
+
+        if (!user.isVendor() && user.getGymId() != null) {
+            gymUserRepository
+                    .findByGym_GymIdAndUser_UserId(user.getGymId(), user.getUserId())
+                    .ifPresent(gu -> {
+                        if (gu.getRole() == GymRoles.OWNER) {
+                            gymRepository.findById(user.getGymId()).ifPresent(gym -> {
+                                if (GymStatus.PENDING_OWNER_ACTIVATION.name().equals(gym.getStatus())) {
+                                    gym.setStatus(GymStatus.ACTIVE.name());
+                                    gymRepository.save(gym);
+                                }
+                            });
+                        }
+                    });
+        }
+
+        return buildAuthResponse(user);
     }
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail().toLowerCase())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
-        if (!user.isActive()) {
-            throw new IllegalArgumentException("Account is inactive");
-        }
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        assertCanAuthenticate(user);
+        if (user.getPasswordHash() == null
+                || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Invalid email or password");
         }
         return buildAuthResponse(user);
     }
 
+    public Map<String, Object> me(User user) {
+        String gymRole = resolveGymRole(user);
+        return Map.of(
+                "userId", user.getUserId(),
+                "email", user.getEmail(),
+                "firstName", user.getFirstName(),
+                "lastName", user.getLastName(),
+                "platformRole", user.getPlatformRole() != null ? user.getPlatformRole().name() : "",
+                "gymId", user.getGymId() != null ? user.getGymId().toString() : "",
+                "gymRole", gymRole != null ? gymRole : "",
+                "status", user.getStatus() != null ? user.getStatus().name() : "");
+    }
+
     private AuthResponse buildAuthResponse(User user) {
         String accessToken = jwtService.generateAccessToken(user.getUserId(), user.getEmail());
         String refreshToken = createRefreshToken(user);
-        return new AuthResponse(
+        AuthResponse response = new AuthResponse(
                 user.getUserId(),
                 user.getEmail(),
                 user.getFirstName(),
                 user.getLastName(),
                 accessToken,
                 refreshToken);
+        response.setPlatformRole(
+                user.getPlatformRole() != null ? user.getPlatformRole().name() : null);
+        response.setGymId(user.getGymId());
+        response.setGymRole(resolveGymRole(user));
+        response.setStatus(user.getStatus() != null ? user.getStatus().name() : null);
+        return response;
+    }
+
+    private String resolveGymRole(User user) {
+        if (user.isVendor() || user.getGymId() == null) {
+            return null;
+        }
+        return gymUserRepository
+                .findByGym_GymIdAndUser_UserIdAndStatus(user.getGymId(), user.getUserId(), "ACTIVE")
+                .map(gu -> gu.getRole().name())
+                .orElse(null);
+    }
+
+    private void assertCanAuthenticate(User user) {
+        if (!user.isActive() || user.getStatus() == UserStatus.DISABLED) {
+            throw new IllegalArgumentException("Account is inactive");
+        }
+        if (user.getStatus() == UserStatus.INVITED) {
+            throw new IllegalArgumentException(
+                    "Account is not activated. Please accept your invite and set a password");
+        }
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new IllegalArgumentException("Account is inactive");
+        }
     }
 
     private String createRefreshToken(User user) {
@@ -153,11 +306,8 @@ public class AuthService {
         }
 
         User user = stored.getUser();
-        if (!user.isActive()) {
-            throw new IllegalArgumentException("Account is inactive");
-        }
+        assertCanAuthenticate(user);
 
-        // rotate: revoke old, issue new pair
         stored.setRevoked(true);
         stored.setRevokedAt(OffsetDateTime.now());
 
@@ -194,7 +344,8 @@ public class AuthService {
         if (!request.getNewPassword().equals(request.getConfirmPassword())) {
             throw new IllegalArgumentException("New password and confirm password do not match");
         }
-        if (!passwordEncoder.matches(request.getCurrentPassword(), currentUser.getPasswordHash())) {
+        if (currentUser.getPasswordHash() == null
+                || !passwordEncoder.matches(request.getCurrentPassword(), currentUser.getPasswordHash())) {
             throw new IllegalArgumentException("Old password is incorrect");
         }
         if (passwordEncoder.matches(request.getNewPassword(), currentUser.getPasswordHash())) {
@@ -203,8 +354,6 @@ public class AuthService {
 
         currentUser.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(currentUser);
-
-        // optional but recommended: invalidate all refresh tokens after password change
         refreshTokenRepository.revokeAllActiveTokensForUser(currentUser.getUserId());
     }
 
@@ -213,13 +362,12 @@ public class AuthService {
         String email = request.getEmail().toLowerCase();
         Optional<User> userOpt = userRepository.findByEmail(email);
 
-        // Always succeed outwardly (do not leak whether email exists)
         if (userOpt.isEmpty()) {
             return;
         }
 
         User user = userOpt.get();
-        if (!user.isActive()) {
+        if (!user.isActive() || user.getStatus() != UserStatus.ACTIVE || user.getPasswordHash() == null) {
             return;
         }
 
@@ -286,7 +434,8 @@ public class AuthService {
                 || token.getResetTokenExpiresAt().isBefore(OffsetDateTime.now())) {
             throw new IllegalArgumentException("Invalid or expired reset token");
         }
-        if (passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
+        if (user.getPasswordHash() != null
+                && passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("New password must be different from old password");
         }
 
@@ -299,7 +448,6 @@ public class AuthService {
 
         refreshTokenRepository.revokeAllActiveTokensForUser(user.getUserId());
 
-        return buildAuthResponse(user); // auto-login after reset
+        return buildAuthResponse(user);
     }
-
 }

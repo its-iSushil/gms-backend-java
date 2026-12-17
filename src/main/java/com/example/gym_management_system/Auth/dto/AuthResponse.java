@@ -5,7 +5,6 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
-
 @Getter
 @Setter
 public class AuthResponse {
@@ -17,9 +16,12 @@ public class AuthResponse {
     private String accessToken;
     private String refreshToken;
     private String tokenType = "Bearer";
+    private String platformRole;
+    private UUID gymId;
+    private String gymRole;
+    private String status;
 
     public AuthResponse() {
-
     }
 
     public AuthResponse(UUID userId, String email, String firstName, String lastName,

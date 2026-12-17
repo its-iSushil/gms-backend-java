@@ -4,12 +4,8 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
-import com.example.gym_management_system.Common.enums.GymRoles;
-import com.example.gym_management_system.Gym.dto.CreateGymRequest;
 import com.example.gym_management_system.Gym.dto.GymResponse;
 import com.example.gym_management_system.Gym.entity.Gym;
-import com.example.gym_management_system.Gym.entity.GymUser;
-import com.example.gym_management_system.Gym.repository.GymRepository;
 import com.example.gym_management_system.Gym.repository.GymUserRepository;
 import com.example.gym_management_system.User.Entity.User;
 
@@ -18,54 +14,22 @@ import jakarta.transaction.Transactional;
 @Service
 public class GymService {
 
-    private final GymRepository gymRepository;
     private final GymUserRepository gymUserRepository;
 
-    public GymService(GymRepository gymRepository, GymUserRepository gymUserRepository) {
-        this.gymRepository = gymRepository;
+    public GymService(GymUserRepository gymUserRepository) {
         this.gymUserRepository = gymUserRepository;
     }
 
+    /**
+     * Gym creation is vendor-only via POST /api/v1/vendor/gyms.
+     */
     @Transactional
-    public GymResponse createGym(CreateGymRequest createGymRequest, User currentUser) {
-        if (!gymRepository.findByOwner_UserId(currentUser.getUserId()).isEmpty()) {
-            throw new IllegalArgumentException("You already own a gym");
-        }
-
-        Gym gym = new Gym();
-        gym.setGymName(createGymRequest.getGymName());
-        gym.setOwner(currentUser);
-        gym.setEmail(createGymRequest.getEmail());
-        gym.setPhoneNumber(createGymRequest.getPhoneNumber());
-        gym.setAddress(createGymRequest.getAddress());
-        gym.setCity(createGymRequest.getCity());
-        gym.setState(createGymRequest.getState());
-        gym.setCountry(createGymRequest.getCountry());
-        gym.setPincode(createGymRequest.getPincode());
-        gym.setStatus("ACTIVE");
-        
-
-        Gym savedGym = gymRepository.save(gym);
-
-        GymUser gymUser = new GymUser();
-        gymUser.setGym(savedGym);
-        gymUser.setUser(currentUser);
-        gymUser.setRole(GymRoles.OWNER);
-        gymUser.setStatus("ACTIVE");
-        gymUserRepository.save(gymUser);
-
-        return toResponse(savedGym, GymRoles.OWNER.name());
-        
-    }
-
-    @Transactional()
     public List<GymResponse> getMyGyms(User currentUser) {
         return gymUserRepository.findByUser_UserIdAndStatus(currentUser.getUserId(), "ACTIVE")
-        .stream()
-        .map(gu -> toResponse(gu.getGym(), gu.getRole().name()))
-        .toList();
+                .stream()
+                .map(gu -> toResponse(gu.getGym(), gu.getRole().name()))
+                .toList();
     }
-
 
     private GymResponse toResponse(Gym gym, String role) {
         GymResponse response = new GymResponse();
@@ -83,5 +47,4 @@ public class GymService {
         response.setRole(role);
         return response;
     }
-    
 }

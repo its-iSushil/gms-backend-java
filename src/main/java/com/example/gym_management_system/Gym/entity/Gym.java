@@ -51,6 +51,7 @@ public class Gym {
     @Column(name = "logo_url")
     private String logoUrl;
 
+    /** PENDING_OWNER_ACTIVATION | ACTIVE | SUSPENDED — see GymStatus */
     @Column(name = "status", nullable = false, length = 30)
     private String status = "ACTIVE";
 

@@ -1,7 +1,10 @@
 package com.example.gym_management_system.Auth.dto;
 
+import com.example.gym_management_system.Common.enums.GymRoles;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -23,10 +26,9 @@ public class RegisterRequest {
     @Size(max = 150)
     private String email;
 
-    @Size(max = 10)
+    @Size(max = 20)
     private String phoneNumber;
 
-    @NotBlank
-    @Size(min = 8, max = 100)
-    private String password;
+    @NotNull
+    private GymRoles role;
 }
