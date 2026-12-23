@@ -1,0 +1,737 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "GMS Backend",
+    "description": "Gym Management System API collection.\n\n**Modules:** Auth, Public, Gym, Branch, Trainer, Vendor\n\n**Auth:** Collection uses Bearer `{{accessToken}}` by default. Public/auth endpoints that don't need a token have auth disabled.\n\n**Flow tips:**\n1. Login (or Accept Invite) → tokens are auto-saved to `accessToken` / `refreshToken`\n2. Set `gymId`, `branchId`, `userId`, etc. from responses as you go\n3. Vendor APIs require a VENDOR / VENDOR_ADMIN user token",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "email", "value": "owner@example.com" },
+    { "key": "password", "value": "Password@123" },
+    { "key": "inviteToken", "value": "" },
+    { "key": "resetToken", "value": "" },
+    { "key": "otpCode", "value": "123456" },
+    { "key": "gymId", "value": "" },
+    { "key": "branchId", "value": "" },
+    { "key": "trainerId", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "managerUserId", "value": "" },
+    { "key": "contactRequestId", "value": "" },
+    { "key": "vendorUserId", "value": "" },
+    { "key": "platformRole", "value": "VENDOR_ADMIN" },
+    { "key": "contactStatus", "value": "IN_REVIEW" },
+    { "key": "search", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication, invite acceptance, password reset, and session APIs under `/api/v1/auth`.",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "  if (json.refreshToken) pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "  if (json.userID) pm.collectionVariables.set('userId', json.userID);",
+                  "  if (json.gymId) pm.collectionVariables.set('gymId', json.gymId);",
+                  "  if (json.email) pm.collectionVariables.set('email', json.email);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Public. Returns access + refresh tokens."
+          }
+        },
+        {
+          "name": "Accept Invite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "  if (json.refreshToken) pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "  if (json.userID) pm.collectionVariables.set('userId', json.userID);",
+                  "  if (json.gymId) pm.collectionVariables.set('gymId', json.gymId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"newPassword\": \"{{password}}\",\n  \"confirmPassword\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/accept-invite",
+            "description": "Public. Completes invite and activates account. Paste invite token into `inviteToken`."
+          }
+        },
+        {
+          "name": "Register (Onboard User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ravi\",\n  \"lastName\": \"Sharma\",\n  \"email\": \"trainer1@example.com\",\n  \"phoneNumber\": \"9876543210\",\n  \"role\": \"TRAINER\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "description": "Authenticated. Onboards a gym user (invite flow). Roles: OWNER, MANAGER, TRAINER, STAFF, MEMBER."
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/me",
+            "description": "Authenticated. Current user profile / context."
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "  if (json.refreshToken) pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/refresh",
+            "description": "Public. Issues new access/refresh tokens."
+          }
+        },
+        {
+          "name": "Validate Access Token",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accessToken\": \"{{accessToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/validate",
+            "description": "Public. Validates an access token."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "description": "Revokes refresh token."
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"Password@456\",\n  \"confirmPassword\": \"Password@456\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "Authenticated. Change password for current user."
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/forgot-password",
+            "description": "Public. Sends OTP to email if account exists."
+          }
+        },
+        {
+          "name": "Verify Reset OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.resetToken) pm.collectionVariables.set('resetToken', json.resetToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/verify-reset-otp",
+            "description": "Public. Verifies 6-digit OTP and returns resetToken (auto-saved)."
+          }
+        },
+        {
+          "name": "Reset Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "  if (json.refreshToken) pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"resetToken\": \"{{resetToken}}\",\n  \"newPassword\": \"{{password}}\",\n  \"confirmPassword\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/reset-password",
+            "description": "Public. Resets password using resetToken from verify-reset-otp."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public",
+      "description": "Unauthenticated public endpoints under `/api/v1/public`.",
+      "item": [
+        {
+          "name": "Create Contact Request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  const id = json.requestId || json.id || json.contactRequestId;",
+                  "  if (id) pm.collectionVariables.set('contactRequestId', id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerFirstName\": \"Amit\",\n  \"ownerLastName\": \"Patil\",\n  \"ownerEmail\": \"amit.patil@example.com\",\n  \"ownerPhone\": \"9876501234\",\n  \"ownerCity\": \"Pune\",\n  \"ownerState\": \"MH\",\n  \"ownerCountry\": \"India\",\n  \"gymName\": \"Iron Temple Gym\",\n  \"gymAddress\": \"MG Road\",\n  \"gymCity\": \"Pune\",\n  \"gymState\": \"MH\",\n  \"gymPhone\": \"0201234567\",\n  \"gymEmail\": \"contact@irontemple.example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/public/contact-requests",
+            "description": "Public lead / contact form for new gym interest."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gym",
+      "description": "Gym membership APIs under `/api/v1/gyms`.",
+      "item": [
+        {
+          "name": "Get My Gyms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (Array.isArray(json) && json.length > 0 && json[0].gymId) {",
+                  "    pm.collectionVariables.set('gymId', json[0].gymId);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/gyms/me",
+            "description": "Authenticated. Lists gyms for the current user. Saves first gymId."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Branch",
+      "description": "Branch management under `/api/v1/branches`. Typically OWNER for create/assign manager.",
+      "item": [
+        {
+          "name": "Create Branch",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.branchId) pm.collectionVariables.set('branchId', json.branchId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gymId\": \"{{gymId}}\",\n  \"branchName\": \"Koregaon Park\",\n  \"branchCode\": \"KP01\",\n  \"email\": \"kp@irontemple.example.com\",\n  \"phoneNumber\": \"9876512345\",\n  \"address\": \"Lane 7, KP\",\n  \"city\": \"Pune\",\n  \"state\": \"MH\",\n  \"pincode\": \"411001\",\n  \"openingTime\": \"06:00:00\",\n  \"closingTime\": \"22:00:00\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/branches",
+            "description": "Create a branch for a gym."
+          }
+        },
+        {
+          "name": "List Branches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/branches/list?gymId={{gymId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "branches", "list"],
+              "query": [
+                { "key": "gymId", "value": "{{gymId}}" }
+              ]
+            },
+            "description": "List branches for a gym."
+          }
+        },
+        {
+          "name": "Get Branch",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/branches/{{branchId}}",
+            "description": "Get a single branch by id."
+          }
+        },
+        {
+          "name": "Assign Manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"managerUserId\": \"{{managerUserId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/branches/{{branchId}}/manager",
+            "description": "OWNER assigns a MANAGER to a branch. Set `managerUserId` first."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trainer",
+      "description": "Trainer APIs under `/api/v1/trainers`. OWNER or MANAGER typically.",
+      "item": [
+        {
+          "name": "Create Trainer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.trainerId) pm.collectionVariables.set('trainerId', json.trainerId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gymId\": \"{{gymId}}\",\n  \"branchId\": \"{{branchId}}\",\n  \"userId\": \"{{userId}}\",\n  \"specialization\": \"Strength & Conditioning\",\n  \"experienceYears\": 5,\n  \"certification\": \"ACE-CPT\",\n  \"joiningDate\": \"2026-01-15\",\n  \"salary\": 35000.00\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/trainers",
+            "description": "Onboard an existing user as trainer at a branch. `userId` must already exist (e.g. after register/invite)."
+          }
+        },
+        {
+          "name": "List Trainers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainers?gymId={{gymId}}&branchId={{branchId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trainers"],
+              "query": [
+                { "key": "gymId", "value": "{{gymId}}" },
+                { "key": "branchId", "value": "{{branchId}}", "description": "Optional. Clear value to list all gym trainers." }
+              ]
+            },
+            "description": "List trainers by gym; optional branch filter."
+          }
+        },
+        {
+          "name": "Get Trainer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/trainers/{{trainerId}}",
+            "description": "Get trainer by id."
+          }
+        },
+        {
+          "name": "Update Trainer",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"specialization\": \"Hypertrophy\",\n  \"experienceYears\": 6,\n  \"certification\": \"NSCA-CSCS\",\n  \"joiningDate\": \"2026-01-15\",\n  \"salary\": 40000.00\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/trainers/{{trainerId}}",
+            "description": "Update trainer details (all fields optional)."
+          }
+        },
+        {
+          "name": "Update Trainer Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employmentStatus\": \"ACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/trainers/{{trainerId}}/status",
+            "description": "employmentStatus: ACTIVE | INACTIVE"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vendor",
+      "description": "Vendor platform APIs under `/api/v1/vendor`. Requires VENDOR / VENDOR_ADMIN token.",
+      "item": [
+        {
+          "name": "Dashboard",
+          "item": [
+            {
+              "name": "Get Dashboard",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/vendor/dashboard",
+                "description": "Vendor dashboard summary."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contact Requests",
+          "item": [
+            {
+              "name": "List Contact Requests",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/vendor/contact-requests?status={{contactStatus}}&search={{search}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "vendor", "contact-requests"],
+                  "query": [
+                    { "key": "status", "value": "{{contactStatus}}", "description": "NEW | IN_REVIEW | CONVERTED | REJECTED (optional)" },
+                    { "key": "search", "value": "{{search}}", "description": "Optional search text" }
+                  ]
+                },
+                "description": "List lead contact requests. Clear query params if not needed."
+              }
+            },
+            {
+              "name": "Get Contact Request",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/vendor/contact-requests/{{contactRequestId}}",
+                "description": "Get a single contact request."
+              }
+            },
+            {
+              "name": "Update Contact Request Status",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"IN_REVIEW\",\n  \"notes\": \"Spoke with owner, interested in onboarding\",\n  \"rejectionReason\": null\n}"
+                },
+                "url": "{{baseUrl}}/api/v1/vendor/contact-requests/{{contactRequestId}}/status",
+                "description": "status: NEW | IN_REVIEW | CONVERTED | REJECTED"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gyms",
+          "item": [
+            {
+              "name": "Create Gym + Owner Invite",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const json = pm.response.json();",
+                      "  if (json.gymId) pm.collectionVariables.set('gymId', json.gymId);",
+                      "  if (json.ownerUserId) pm.collectionVariables.set('userId', json.ownerUserId);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contactRequestId\": \"{{contactRequestId}}\",\n  \"gym\": {\n    \"gymName\": \"Iron Temple Gym\",\n    \"email\": \"ops@irontemple.example.com\",\n    \"phoneNumber\": \"0201234567\",\n    \"address\": \"MG Road\",\n    \"city\": \"Pune\",\n    \"state\": \"MH\",\n    \"country\": \"India\",\n    \"pincode\": \"411001\"\n  },\n  \"owner\": {\n    \"firstName\": \"Amit\",\n    \"lastName\": \"Patil\",\n    \"email\": \"amit.patil@example.com\",\n    \"phoneNumber\": \"9876501234\",\n    \"city\": \"Pune\",\n    \"state\": \"MH\"\n  }\n}"
+                },
+                "url": "{{baseUrl}}/api/v1/vendor/gyms",
+                "description": "Vendor creates gym and invites owner. `contactRequestId` optional — clear if not converting a lead."
+              }
+            },
+            {
+              "name": "List Gyms",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/vendor/gyms",
+                "description": "List all gyms managed by vendor."
+              }
+            },
+            {
+              "name": "Get Gym",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/vendor/gyms/{{gymId}}",
+                "description": "Get gym details by id."
+              }
+            },
+            {
+              "name": "Resend Owner Invite",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/vendor/gyms/{{gymId}}/owner/resend-invite",
+                "description": "Resend invite email to gym owner."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Users",
+          "item": [
+            {
+              "name": "List Vendor Users",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/vendor/users?role={{platformRole}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "vendor", "users"],
+                  "query": [
+                    { "key": "role", "value": "{{platformRole}}", "description": "VENDOR | VENDOR_ADMIN (optional)" }
+                  ]
+                },
+                "description": "List vendor platform users. Optional role filter."
+              }
+            },
+            {
+              "name": "Create Vendor User",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const json = pm.response.json();",
+                      "  const id = json.userId || json.userID || json.id;",
+                      "  if (id) pm.collectionVariables.set('vendorUserId', id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Neha\",\n  \"lastName\": \"Kulkarni\",\n  \"email\": \"neha.vendor@example.com\",\n  \"phoneNumber\": \"9876598765\",\n  \"platformRole\": \"VENDOR_ADMIN\"\n}"
+                },
+                "url": "{{baseUrl}}/api/v1/vendor/users",
+                "description": "Invite a vendor user. platformRole: VENDOR | VENDOR_ADMIN"
+              }
+            },
+            {
+              "name": "Update Vendor User Status",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": "{{baseUrl}}/api/v1/vendor/users/{{vendorUserId}}/status",
+                "description": "status: INVITED | ACTIVE | DISABLED"
+              }
+            },
+            {
+              "name": "Resend Vendor User Invite",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/vendor/users/{{vendorUserId}}/resend-invite",
+                "description": "Resend invite to vendor user."
+              }
+            },
+            {
+              "name": "Force Password Reset",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/vendor/users/{{vendorUserId}}/force-password-reset",
+                "description": "Force password reset for a vendor user."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

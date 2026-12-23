@@ -1,6 +1,7 @@
 package com.example.gym_management_system.Auth.jwt;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
@@ -55,7 +56,7 @@ public class JwtService {
             .getPayload();
     }
 
-    public boolean isTOkenValid(String token) {
+    public boolean isTokenValid(String token) {
         try {
             Claims claims = parseClaims(token);
             return claims.getExpiration().after(new Date());
@@ -63,4 +64,19 @@ public class JwtService {
             return false;
         }
     }
+
+    public Instant extractExpiration(String token) {
+        return parseClaims(token).getExpiration().toInstant();
+    }
+    
+    public TokenClaims parseTokenDetails(String token) {
+        Claims claims = parseClaims(token);
+        return new TokenClaims(
+                UUID.fromString(claims.getSubject()),
+                claims.get("email", String.class),
+                claims.getExpiration().toInstant()
+        );
+    }
+    
+    public record TokenClaims(UUID userId, String email, Instant expiresAt) {}
 }
