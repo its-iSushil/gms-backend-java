@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "name": "GMS Backend",
-    "description": "Gym Management System API collection.\n\n**Modules:** Auth, Public, Gym, Branch, Trainer, Vendor\n\n**Auth:** Collection uses Bearer `{{accessToken}}` by default. Public/auth endpoints that don't need a token have auth disabled.\n\n**Flow tips:**\n1. Login (or Accept Invite) → tokens are auto-saved to `accessToken` / `refreshToken`\n2. Set `gymId`, `branchId`, `userId`, etc. from responses as you go\n3. Vendor APIs require a VENDOR / VENDOR_ADMIN user token",
+    "description": "Gym Management System API collection.\n\n**Modules:** Auth, Public, Gym, Branch, Trainer, MembershipPlan, Vendor\n\n**Auth:** Collection uses Bearer `{{accessToken}}` by default. Public/auth endpoints that don't need a token have auth disabled.\n\n**Flow tips:**\n1. Login (or Accept Invite) → tokens are auto-saved to `accessToken` / `refreshToken`\n2. Set `gymId`, `branchId`, `userId`, `planId`, etc. from responses as you go\n3. Create membership plans before member onboarding\n4. Vendor APIs require a VENDOR / VENDOR_ADMIN user token",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -27,6 +27,8 @@
     { "key": "gymId", "value": "" },
     { "key": "branchId", "value": "" },
     { "key": "trainerId", "value": "" },
+    { "key": "planId", "value": "" },
+    { "key": "activeOnly", "value": "true" },
     { "key": "userId", "value": "" },
     { "key": "managerUserId", "value": "" },
     { "key": "contactRequestId", "value": "" },
@@ -517,6 +519,127 @@
             },
             "url": "{{baseUrl}}/api/v1/trainers/{{trainerId}}/status",
             "description": "employmentStatus: ACTIVE | INACTIVE"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MembershipPlan",
+      "description": "Membership plan catalog under `/api/v1/membership-plans`.\n\nOWNER or MANAGER only.\n\n`branchId` null/omitted = gym-wide plan.\n`durationUnit`: DAYS | MONTHS | YEARS.\n\nCreate plans before member onboarding / memberships.",
+      "item": [
+        {
+          "name": "Create Membership Plan (Gym-wide)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.planId) pm.collectionVariables.set('planId', json.planId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gymId\": \"{{gymId}}\",\n  \"branchId\": null,\n  \"planName\": \"Monthly\",\n  \"durationValue\": 1,\n  \"durationUnit\": \"MONTHS\",\n  \"price\": 1500.00,\n  \"description\": \"1 month gym access\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/membership-plans",
+            "description": "Create a gym-wide plan (`branchId` null). Saves `planId` on 201."
+          }
+        },
+        {
+          "name": "Create Membership Plan (Branch-specific)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.planId) pm.collectionVariables.set('planId', json.planId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gymId\": \"{{gymId}}\",\n  \"branchId\": \"{{branchId}}\",\n  \"planName\": \"Yearly - Kochi\",\n  \"durationValue\": 12,\n  \"durationUnit\": \"MONTHS\",\n  \"price\": 10000.00,\n  \"description\": \"12 months access at selected branch\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/membership-plans",
+            "description": "Create a branch-specific plan. Requires `gymId` and `branchId`."
+          }
+        },
+        {
+          "name": "List Membership Plans",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/membership-plans?gymId={{gymId}}&branchId={{branchId}}&activeOnly={{activeOnly}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "membership-plans"],
+              "query": [
+                { "key": "gymId", "value": "{{gymId}}" },
+                { "key": "branchId", "value": "{{branchId}}", "description": "Optional. Clear to list all gym plans (gym-wide + branch)." },
+                { "key": "activeOnly", "value": "{{activeOnly}}", "description": "Optional. true = only active plans." }
+              ]
+            },
+            "description": "List plans for a gym. Optional branch + activeOnly filters."
+          }
+        },
+        {
+          "name": "Get Membership Plan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/membership-plans/{{planId}}",
+            "description": "Get a single plan by id."
+          }
+        },
+        {
+          "name": "Update Membership Plan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"clearBranch\": false,\n  \"planName\": \"Monthly Plus\",\n  \"durationValue\": 1,\n  \"durationUnit\": \"MONTHS\",\n  \"price\": 1800.00,\n  \"description\": \"Updated monthly plan\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/membership-plans/{{planId}}",
+            "description": "Update plan fields (all optional). Set `clearBranch: true` to make the plan gym-wide again."
+          }
+        },
+        {
+          "name": "Update Membership Plan Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/membership-plans/{{planId}}/status",
+            "description": "Activate or deactivate a plan. Soft flag — does not delete history."
           }
         }
       ]
