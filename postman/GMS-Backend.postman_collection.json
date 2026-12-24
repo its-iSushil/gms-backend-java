@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "name": "GMS Backend",
-    "description": "Gym Management System API collection.\n\n**Modules:** Auth, Public, Gym, Branch, Trainer, MembershipPlan, Member, Membership, Payment, Vendor\n\n**Auth:** Collection uses Bearer `{{accessToken}}` by default. Public/auth endpoints that don't need a token have auth disabled.\n\n**Flow tips:**\n1. Login (or Accept Invite) → tokens are auto-saved to `accessToken` / `refreshToken`\n2. Set `gymId`, `branchId`, `userId`, `planId`, `memberId`, `membershipId`, `paymentId`, etc. from responses as you go\n3. Create membership plans before member onboarding\n4. Member create links an existing `userId` (Approach A) — register/invite the user first\n5. Assign a plan via Membership create/renew with required `initialPayment`\n6. Record follow-up installments via Payment APIs\n7. Vendor APIs require a VENDOR / VENDOR_ADMIN user token",
+    "description": "Gym Management System API collection.\n\n**Modules:** Auth, Public, Gym, Branch, Trainer, MembershipPlan, Member, Membership, Payment, Staff, Vendor\n\n**Auth:** Collection uses Bearer `{{accessToken}}` by default. Public/auth endpoints that don't need a token have auth disabled.\n\n**Flow tips:**\n1. Login (or Accept Invite) → tokens are auto-saved to `accessToken` / `refreshToken`\n2. Set `gymId`, `branchId`, `userId`, `planId`, `memberId`, `membershipId`, `paymentId`, `staffId`, etc. from responses as you go\n3. Create membership plans before member onboarding\n4. Member create links an existing `userId` (Approach A) — register/invite the user first\n5. Assign a plan via Membership create/renew with required `initialPayment`\n6. Record follow-up installments via Payment APIs\n7. Staff is a static roster (no login/invite) — OWNER/MANAGER only\n8. Vendor APIs require a VENDOR / VENDOR_ADMIN user token",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -31,6 +31,7 @@
     { "key": "memberId", "value": "" },
     { "key": "membershipId", "value": "" },
     { "key": "paymentId", "value": "" },
+    { "key": "staffId", "value": "" },
     { "key": "activeOnly", "value": "true" },
     { "key": "userId", "value": "" },
     { "key": "managerUserId", "value": "" },
@@ -917,6 +918,99 @@
             "header": [],
             "url": "{{baseUrl}}/api/v1/payments/{{paymentId}}",
             "description": "Get a single payment by id (includes membership payment summary)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff",
+      "description": "Static staff roster under `/api/v1/staff`.\n\nOWNER or MANAGER only.\n\nNo login, invite, or gym_users row. Job function is `operation` (StaffOperation), not GymRoles.STAFF.\nPhone is unique per gym.",
+      "item": [
+        {
+          "name": "Create Staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.staffId) pm.collectionVariables.set('staffId', json.staffId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gymId\": \"{{gymId}}\",\n  \"branchId\": \"{{branchId}}\",\n  \"firstName\": \"Ravi\",\n  \"lastName\": \"Sharma\",\n  \"phoneNumber\": \"9876543210\",\n  \"email\": null,\n  \"operation\": \"RECEPTIONIST\",\n  \"joiningDate\": null,\n  \"notes\": \"Front desk morning shift\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/staff",
+            "description": "Create a staff roster record. joiningDate null → today. operation: RECEPTIONIST | CLEANER | HELPER | SECURITY | MAINTENANCE | ACCOUNTANT | WORKER | OTHER. Saves `staffId` on 201."
+          }
+        },
+        {
+          "name": "List Staff",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/staff?gymId={{gymId}}&branchId={{branchId}}&operation=RECEPTIONIST&status=ACTIVE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "staff"],
+              "query": [
+                { "key": "gymId", "value": "{{gymId}}" },
+                { "key": "branchId", "value": "{{branchId}}", "description": "Optional filter by branch." },
+                { "key": "operation", "value": "RECEPTIONIST", "description": "Optional StaffOperation filter." },
+                { "key": "status", "value": "ACTIVE", "description": "Optional: ACTIVE | INACTIVE" }
+              ]
+            },
+            "description": "List staff for a gym with optional branch/operation/status filters."
+          }
+        },
+        {
+          "name": "Get Staff",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/{{staffId}}",
+            "description": "Get a single staff record by id."
+          }
+        },
+        {
+          "name": "Update Staff",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ravi\",\n  \"lastName\": \"Sharma\",\n  \"phoneNumber\": \"9876543210\",\n  \"email\": \"ravi@example.com\",\n  \"branchId\": \"{{branchId}}\",\n  \"operation\": \"HELPER\",\n  \"joiningDate\": \"2026-01-15\",\n  \"notes\": \"Moved to helper role\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/staff/{{staffId}}",
+            "description": "Update staff profile, branch, operation, and notes. Phone must remain unique per gym."
+          }
+        },
+        {
+          "name": "Update Staff Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/staff/{{staffId}}/status",
+            "description": "status: ACTIVE | INACTIVE"
           }
         }
       ]
