@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "name": "GMS Backend",
-    "description": "Gym Management System API collection.\n\n**Modules:** Auth, Public, Gym, Branch, Trainer, MembershipPlan, Vendor\n\n**Auth:** Collection uses Bearer `{{accessToken}}` by default. Public/auth endpoints that don't need a token have auth disabled.\n\n**Flow tips:**\n1. Login (or Accept Invite) → tokens are auto-saved to `accessToken` / `refreshToken`\n2. Set `gymId`, `branchId`, `userId`, `planId`, etc. from responses as you go\n3. Create membership plans before member onboarding\n4. Vendor APIs require a VENDOR / VENDOR_ADMIN user token",
+    "description": "Gym Management System API collection.\n\n**Modules:** Auth, Public, Gym, Branch, Trainer, MembershipPlan, Member, Membership, Payment, Vendor\n\n**Auth:** Collection uses Bearer `{{accessToken}}` by default. Public/auth endpoints that don't need a token have auth disabled.\n\n**Flow tips:**\n1. Login (or Accept Invite) → tokens are auto-saved to `accessToken` / `refreshToken`\n2. Set `gymId`, `branchId`, `userId`, `planId`, `memberId`, `membershipId`, `paymentId`, etc. from responses as you go\n3. Create membership plans before member onboarding\n4. Member create links an existing `userId` (Approach A) — register/invite the user first\n5. Assign a plan via Membership create/renew with required `initialPayment`\n6. Record follow-up installments via Payment APIs\n7. Vendor APIs require a VENDOR / VENDOR_ADMIN user token",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -28,6 +28,9 @@
     { "key": "branchId", "value": "" },
     { "key": "trainerId", "value": "" },
     { "key": "planId", "value": "" },
+    { "key": "memberId", "value": "" },
+    { "key": "membershipId", "value": "" },
+    { "key": "paymentId", "value": "" },
     { "key": "activeOnly", "value": "true" },
     { "key": "userId", "value": "" },
     { "key": "managerUserId", "value": "" },
@@ -640,6 +643,280 @@
             },
             "url": "{{baseUrl}}/api/v1/membership-plans/{{planId}}/status",
             "description": "Activate or deactivate a plan. Soft flag — does not delete history."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Member",
+      "description": "Member profile APIs under `/api/v1/members` (Approach A).\n\nOWNER or MANAGER only.\n\nCreate links an existing `userId` — no password/register in this module.\nUpserts `gym_users` with role MEMBER.\nOptional `assignedTrainerId` must belong to the same gym.",
+      "item": [
+        {
+          "name": "Create Member",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.memberId) pm.collectionVariables.set('memberId', json.memberId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gymId\": \"{{gymId}}\",\n  \"branchId\": \"{{branchId}}\",\n  \"userId\": \"{{userId}}\",\n  \"assignedTrainerId\": \"{{trainerId}}\",\n  \"gender\": \"MALE\",\n  \"dateOfBirth\": \"1995-06-15\",\n  \"city\": \"Kochi\",\n  \"address\": \"MG Road\",\n  \"emergencyContactName\": \"Parent Name\",\n  \"emergencyContactNumber\": \"9876500000\",\n  \"joiningDate\": \"2026-12-24\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/members",
+            "description": "Onboard an existing user as a gym member. Set `userId` (and optional `trainerId`). Saves `memberId` on 201. Clear `assignedTrainerId` if no trainer."
+          }
+        },
+        {
+          "name": "List Members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members?gymId={{gymId}}&branchId={{branchId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"],
+              "query": [
+                { "key": "gymId", "value": "{{gymId}}" },
+                { "key": "branchId", "value": "{{branchId}}", "description": "Optional. Clear to list all gym members." }
+              ]
+            },
+            "description": "List members by gym; optional branch filter."
+          }
+        },
+        {
+          "name": "Get Member",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/members/{{memberId}}",
+            "description": "Get member by id."
+          }
+        },
+        {
+          "name": "Update Member",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"assignedTrainerId\": \"{{trainerId}}\",\n  \"clearAssignedTrainer\": false,\n  \"gender\": \"MALE\",\n  \"dateOfBirth\": \"1995-06-15\",\n  \"city\": \"Kochi\",\n  \"address\": \"Updated address\",\n  \"emergencyContactName\": \"Parent Name\",\n  \"emergencyContactNumber\": \"9876500000\",\n  \"joiningDate\": \"2026-12-24\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/members/{{memberId}}",
+            "description": "Update member profile fields (all optional). Set `clearAssignedTrainer: true` to remove trainer."
+          }
+        },
+        {
+          "name": "Update Member Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/members/{{memberId}}/status",
+            "description": "status: ACTIVE | INACTIVE. Also mirrors gym_users status when role is MEMBER."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Membership",
+      "description": "Membership subscriptions under `/api/v1/memberships`.\n\nOWNER or MANAGER only.\n\nAssigns a plan to a member with price snapshot + calculated end date.\nOne ACTIVE membership per member — use Renew for subsequent periods.\n`initialPayment` is required on create and renew (same transaction).",
+      "item": [
+        {
+          "name": "Create Membership",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.membershipId) pm.collectionVariables.set('membershipId', json.membershipId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": \"{{memberId}}\",\n  \"planId\": \"{{planId}}\",\n  \"startDate\": \"2026-12-24\",\n  \"discountAmount\": 0,\n  \"trainerId\": \"{{trainerId}}\",\n  \"initialPayment\": {\n    \"amount\": 500.00,\n    \"paymentMethod\": \"CASH\",\n    \"transactionReference\": null,\n    \"remarks\": \"First installment\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/memberships",
+            "description": "Assign a plan and collect required initialPayment in one transaction. amount must be > 0 and ≤ finalAmount. Fails if member already has ACTIVE membership. Saves `membershipId` on 201. Clear `trainerId` if unused."
+          }
+        },
+        {
+          "name": "Renew Membership",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.membershipId) pm.collectionVariables.set('membershipId', json.membershipId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{planId}}\",\n  \"startDate\": null,\n  \"discountAmount\": 0,\n  \"trainerId\": null,\n  \"initialPayment\": {\n    \"amount\": 500.00,\n    \"paymentMethod\": \"UPI\",\n    \"transactionReference\": null,\n    \"remarks\": \"Renewal first installment\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/memberships/{{membershipId}}/renew",
+            "description": "Creates a new membership row with required initialPayment. Defaults: previous plan, startDate = previous.endDate + 1 day. Previous ACTIVE becomes CANCELLED."
+          }
+        },
+        {
+          "name": "List Memberships",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/memberships?gymId={{gymId}}&memberId={{memberId}}&status=ACTIVE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "memberships"],
+              "query": [
+                { "key": "gymId", "value": "{{gymId}}" },
+                { "key": "memberId", "value": "{{memberId}}", "description": "Optional filter by member." },
+                { "key": "status", "value": "ACTIVE", "description": "Optional: ACTIVE | EXPIRED | CANCELLED | FROZEN" }
+              ]
+            },
+            "description": "List memberships for a gym with optional member/status filters."
+          }
+        },
+        {
+          "name": "Get Membership",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/memberships/{{membershipId}}",
+            "description": "Get a single membership by id."
+          }
+        },
+        {
+          "name": "Update Membership Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"FROZEN\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/memberships/{{membershipId}}/status",
+            "description": "Manual status: ACTIVE | CANCELLED | FROZEN. EXPIRED is not set via this API."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payment",
+      "description": "Payment installments under `/api/v1/payments`.\n\nOWNER or MANAGER only.\n\nFollow-up installments toward an existing membership (ACTIVE or FROZEN).\npaid/due/paymentStatus are derived from SUCCESS payments — never stored on memberships.",
+      "item": [
+        {
+          "name": "Record Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.paymentId) pm.collectionVariables.set('paymentId', json.paymentId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{membershipId}}\",\n  \"amount\": 500.00,\n  \"paymentMethod\": \"UPI\",\n  \"transactionReference\": null,\n  \"remarks\": \"Second installment\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/payments",
+            "description": "Record a follow-up installment. amount must be > 0 and ≤ due. Rejects CANCELLED memberships and overpay. Saves `paymentId` on 201."
+          }
+        },
+        {
+          "name": "List Payments by Membership",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments?membershipId={{membershipId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "payments"],
+              "query": [
+                { "key": "membershipId", "value": "{{membershipId}}" }
+              ]
+            },
+            "description": "Payment history for one membership (newest first)."
+          }
+        },
+        {
+          "name": "List Payments by Member",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments?memberId={{memberId}}&gymId={{gymId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "payments"],
+              "query": [
+                { "key": "memberId", "value": "{{memberId}}" },
+                { "key": "gymId", "value": "{{gymId}}", "description": "Required when filtering by memberId." }
+              ]
+            },
+            "description": "Payment history for a member within a gym. Prefer membershipId when both are set."
+          }
+        },
+        {
+          "name": "Get Payment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/payments/{{paymentId}}",
+            "description": "Get a single payment by id (includes membership payment summary)."
           }
         }
       ]
